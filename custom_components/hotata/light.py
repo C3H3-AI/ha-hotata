@@ -36,6 +36,21 @@ from .entity import (
 
 _LOGGER = logging.getLogger(__name__)
 
+#: DoublePoleControl ``Type`` values (issue #25).  Types 2 and 3 are the A and
+#: B pole lamps; 0 and 1 are the A and B pole motors (cover.py uses those).
+DOUBLE_POLE_TYPE_A_MOTOR = 0
+DOUBLE_POLE_TYPE_B_MOTOR = 1
+DOUBLE_POLE_TYPE_A_LIGHT = 2
+DOUBLE_POLE_TYPE_B_LIGHT = 3
+
+#: The poles' light switches: writing ApoleLightSwitch / BpoleLightSwitch as a
+#: property is acked by the cloud (code 200) but never actuates the device;
+#: the DoublePoleControl service is the one that works.
+_POLE_LIGHTS = {
+    "ApoleLightSwitch": DOUBLE_POLE_TYPE_A_LIGHT,
+    "BpoleLightSwitch": DOUBLE_POLE_TYPE_B_LIGHT,
+}
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -124,10 +139,22 @@ class HotataOnOffLight(HotataEntity, LightEntity):
         return self.property_value(self.identifier) == 1
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.async_set_property(self.identifier, 1)
+        await self._async_set_light(1)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.async_set_property(self.identifier, 0)
+        await self._async_set_light(0)
+
+    async def _async_set_light(self, value: int) -> None:
+        pole_type = _POLE_LIGHTS.get(self.identifier)
+        if pole_type is not None:
+            # A/B pole lamps only respond to the DoublePoleControl service;
+            # the property write is acked but has no physical effect.
+            await self.async_invoke_service(
+                "DoublePoleControl",
+                {"Type": pole_type, "Mode": value, "RunningTime": 0},
+            )
+            return
+        await self.async_set_property(self.identifier, value)
 
 
 class HotataAdvancedAirerLight(HotataOnOffLight):
