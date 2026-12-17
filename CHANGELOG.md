@@ -2,6 +2,12 @@
 
 > 最低 Home Assistant 版本：**2024.12.0**（声明于 `hacs.json`）
 
+## [4.2.10] - 2026-12-17
+
+- 修复 A/B 杆灯与电机控制：写入 `ApoleLightSwitch` / `BpoleLightSwitch` / `ApoleMotorControlMode` / `BpoleMotorControlMode` 属性时云端回 200 但设备无动作。现改为调用 `DoublePoleControl` 服务：Type 2/3 = A/B 杆灯（Mode 0=关 1=开），Type 0/1 = A/B 杆电机（Mode 0=停 1=升 2=降），`RunningTime` 0（issue #25）
+- 保留行程反转语义与 timeout 参数；其他灯/主电机仍走属性写入
+- 新增 `tests/test_double_pole_control.py`（26 条断言）
+
 ## [4.2.9] - 2026-10-30
 
 - 设备从好太太账号解绑/移除后，集成自动清理对应实体与设备（此前会以不可用状态永久残留）。判定用**时间窗**：设备持续 30 分钟不在云端设备列表才清理，与轮询间隔无关（绑定后轮询 300 秒一次，按轮询次数算会拖到 75 分钟）；设备重新出现即清零；被其他配置项共用的设备不动

@@ -42,6 +42,20 @@ MOTOR_STOP = 0
 MOTOR_OPEN = 1
 MOTOR_CLOSE = 2
 
+#: DoublePoleControl ``Type`` values (issue #25).  Types 0 and 1 are the A and
+#: B pole motors; 2 and 3 are the A and B pole lamps (light.py uses those).
+DOUBLE_POLE_TYPE_A_MOTOR = 0
+DOUBLE_POLE_TYPE_B_MOTOR = 1
+
+#: The poles' motor controls: writing ApoleMotorControlMode /
+#: BpoleMotorControlMode as a property is acked by the cloud (code 200) but
+#: never actuates the device; the DoublePoleControl service is the one that
+#: works.  Mode follows the motor scheme: 0=stop, 1=up, 2=down.
+_POLE_MOTORS = {
+    "ApoleMotorControlMode": DOUBLE_POLE_TYPE_A_MOTOR,
+    "BpoleMotorControlMode": DOUBLE_POLE_TYPE_B_MOTOR,
+}
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -175,13 +189,25 @@ class HotataRailCover(_DirectionMixin, HotataEntity, CoverEntity):
         return self.property_value(self.identifier) == self._close_command
 
     async def async_open_cover(self, **kwargs: Any) -> None:
-        await self.async_set_property(self.identifier, self._open_command)
+        await self._async_set_rail(self._open_command)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        await self.async_set_property(self.identifier, self._close_command)
+        await self._async_set_rail(self._close_command)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
-        await self.async_set_property(self.identifier, MOTOR_STOP)
+        await self._async_set_rail(MOTOR_STOP)
+
+    async def _async_set_rail(self, mode: int) -> None:
+        pole_type = _POLE_MOTORS.get(self.identifier)
+        if pole_type is not None:
+            # A/B pole motors only respond to the DoublePoleControl service;
+            # the property write is acked but has no physical effect.
+            await self.async_invoke_service(
+                "DoublePoleControl",
+                {"Type": pole_type, "Mode": mode, "RunningTime": 0},
+            )
+            return
+        await self.async_set_property(self.identifier, mode)
 
 
 class HotataAirerCover(_DirectionMixin, HotataEntity, CoverEntity):
